@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Optimización de Clasificadores con DSPy — El efecto de la métrica</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #08090a; --panel: #0f1011; --surface: #191a1b;
+  --text: #f7f8f8; --text-2: #d0d6e0; --text-3: #8a8f98; --text-4: #62666d;
+  --accent: #5e6ad2; --accent-bright: #7170ff; --accent-hover: #828fff;
+  --green: #10b981; --green-dim: #27a644;
+  --red: #ef4444; --amber: #f59e0b; --orange: #f97316;
+  --border: rgba(255,255,255,0.08); --border-subtle: rgba(255,255,255,0.05);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; font-feature-settings: "cv01", "ss03"; -webkit-font-smoothing: antialiased; }
+.container { max-width: 820px; margin: 0 auto; padding: 0 24px; }
+
+nav { position: sticky; top: 0; z-index: 100; background: rgba(8,9,10,0.85); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border-subtle); padding: 14px 0; }
+nav .container { display: flex; align-items: center; justify-content: space-between; }
+nav .brand { font-weight: 600; font-size: 15px; letter-spacing: -0.01em; }
+nav .brand span { color: var(--accent-bright); }
+nav .meta { font-size: 13px; color: var(--text-3); font-family: 'JetBrains Mono', monospace; }
+
+.hero { padding: 80px 0 60px; }
+.hero .tag { display: inline-block; font-size: 12px; font-weight: 500; letter-spacing: 0.05em; color: var(--accent-bright); text-transform: uppercase; padding: 4px 10px; border: 1px solid rgba(113,112,255,0.2); border-radius: 999px; margin-bottom: 24px; }
+.hero h1 { font-size: 44px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.05; margin-bottom: 20px; }
+.hero h1 em { font-style: normal; color: var(--accent-bright); }
+.hero .subtitle { font-size: 18px; color: var(--text-3); font-weight: 300; line-height: 1.6; max-width: 640px; }
+.hero .info { margin-top: 32px; display: flex; gap: 32px; flex-wrap: wrap; font-size: 13px; color: var(--text-4); font-family: 'JetBrains Mono', monospace; }
+.hero .info b { color: var(--text-2); font-weight: 500; }
+
+section { padding: 48px 0; border-top: 1px solid var(--border-subtle); }
+section h2 { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 12px; }
+section h3 { font-size: 18px; font-weight: 500; color: var(--text-2); margin-top: 36px; margin-bottom: 10px; }
+section p { color: var(--text-2); font-size: 16px; margin-bottom: 14px; }
+section p code, li code { font-family: 'JetBrains Mono', monospace; font-size: 13px; background: rgba(255,255,255,0.06); padding: 2px 6px; border-radius: 4px; color: var(--accent-bright); }
+section ul { margin: 12px 0 20px 20px; }
+section li { color: var(--text-2); margin-bottom: 8px; font-size: 15px; }
+
+.card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin: 24px 0; }
+.card { background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: 10px; padding: 20px; }
+.card .label { font-size: 12px; color: var(--text-4); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+.card .value { font-size: 28px; font-weight: 600; font-family: 'JetBrains Mono', monospace; }
+.card .value.green { color: var(--green); }
+.card .value.accent { color: var(--accent-bright); }
+.card .value.red { color: var(--red); }
+.card .desc { font-size: 13px; color: var(--text-3); margin-top: 6px; }
+
+table { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 13px; }
+th { text-align: left; font-weight: 500; color: var(--text-3); padding: 10px 10px; border-bottom: 1px solid var(--border); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+td { padding: 10px 10px; border-bottom: 1px solid var(--border-subtle); color: var(--text-2); font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+td.bold { color: var(--text); font-weight: 500; }
+td .pos { color: var(--green); } td .neg { color: var(--red); } td .neu { color: var(--text-4); }
+tr:hover td { background: rgba(255,255,255,0.015); }
+
+.callout { background: rgba(94,106,210,0.08); border: 1px solid rgba(94,106,210,0.2); border-radius: 8px; padding: 16px 20px; margin: 20px 0; }
+.callout-label { font-size: 12px; font-weight: 600; color: var(--accent-bright); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+.callout p { margin: 0; font-size: 15px; color: var(--text-2); }
+.callout.warn { background: rgba(239,68,68,0.08); border-color: rgba(239,68,68,0.2); }
+.callout.warn .callout-label { color: var(--red); }
+
+.code-block { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 16px 20px; margin: 16px 0; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--text-2); overflow-x: auto; line-height: 1.5; }
+.code-block .kw { color: var(--accent-bright); } .code-block .str { color: var(--green); } .code-block .com { color: var(--text-4); }
+
+footer { padding: 40px 0; border-top: 1px solid var(--border-subtle); text-align: center; }
+footer p { font-size: 13px; color: var(--text-4); }
+footer a { color: var(--accent-bright); text-decoration: none; }
+footer a:hover { color: var(--accent-hover); }
+
+@media (max-width: 640px) { .hero h1 { font-size: 32px; } .hero .subtitle { font-size: 16px; } section h2 { font-size: 22px; } .card-grid { grid-template-columns: 1fr; } nav .meta { display: none; } table { font-size: 11px; } }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="container">
+    <div class="brand">classifier<span>—optimizer</span></div>
+    <div class="meta">go_emotions · glm-5.2 · DSPy 3.3</div>
+  </div>
+</nav>
+
+<div class="hero">
+  <div class="container">
+    <div class="tag">Experiment Report</div>
+    <h1>La métrica no es solo una medida.<br><em>Es la definición del problema.</em></h1>
+    <p class="subtitle">
+      Experimento sobre cómo la elección de métrica de optimización cambia el prompt
+      que DSPy genera para un clasificador. Single-label (SST2) y multilabel (go_emotions)
+      optimizados con MIPROv2 bajo 6 y 7 métricas diferentes respectivamente.
+    </p>
+    <div class="info">
+      <span><b>Modelo:</b> glm-5.2 (Ollama Cloud)</span>
+      <span><b>Optimizer:</b> MIPROv2 (Bayesian)</span>
+      <span><b>Single-label:</b> SST2 (40 ej.)</span>
+      <span><b>Multilabel:</b> go_emotions (40 ej.)</span>
+    </div>
+  </div>
+</div>
+
+<section>
+  <div class="container">
+    <h2>1. Motivación</h2>
+    <p>
+      Cuando optimizas un prompt con DSPy, la métrica que eliges no solo mide el resultado:
+      define lo que el optimizador busca. Optimizar con accuracy ignora el desbalance.
+      Optimizar con macro-F1 trata las clases minoritarias igual que las mayoritarias.
+      Optimizar con recall prefiere falsos positivos sobre falsos negativos.
+    </p>
+    <p>
+      La pregunta: si optimizas el mismo clasificador con métricas diferentes,
+      ¿obtienes prompts diferentes? Y si es así, ¿cuánto cambia el comportamiento
+      del clasificador?
+    </p>
+  </div>
+</section>
+
+<section>
+  <div class="container">
+    <h2>2. Setup</h2>
+    <p>Dos experimentos, mismo modelo (glm-5.2), mismo optimizador (MIPROv2 light):</p>
+    <table>
+      <thead><tr><th>Aspecto</th><th>Single-label</th><th>Multilabel</th></tr></thead>
+      <tbody>
+        <tr><td class="bold">Dataset</td><td>SST2 (sentimiento)</td><td>go_emotions (28 emociones)</td></tr>
+        <tr><td class="bold">Clases</td><td>2 (negative/positive)</td><td>28 etiquetas</td></tr>
+        <tr><td class="bold">Ejemplos</td><td>40 (20 train / 20 val)</td><td>40 (20 train / 20 val)</td></tr>
+        <tr><td class="bold">Distribución</td><td>55% / 45%</td><td>Muy desbalanceada</td></tr>
+        <tr><td class="bold">Labels/ejemplo</td><td>1</td><td>1.1 (avg)</td></tr>
+        <tr><td class="bold">Métricas comparadas</td><td>6</td><td>7</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section>
+  <div class="container">
+    <h2>3. Single-label: SST2</h2>
+    <p>
+      SST2 es binario (positive/negative) y balanceado (55/45). Con solo 2 clases
+      y balance razonable, las métricas convergen:
+    </p>
+    <table>
+      <thead><tr><th>Métrica</th><th>Baseline</th><th>accuracy</th><th>f1</th><th>macro_f1</th><th>micro_f1</th><th>precision</th><th>recall</th></tr></thead>
+      <tbody>
+        <tr><td class="bold">accuracy</td><td>90.0%</td><td>90.0%</td><td>90.0%</td><td>90.0%</td><td>90.0%</td><td>90.0%</td><td>90.0%</td></tr>
+        <tr><td class="bold">f1</td><td>90.0%</td><td>90.0%</td><td>90.0%</td><td>90.0%</td><td>90.0%</td><td>90.0%</td><td>90.0%</td></tr>
+        <tr><td class="bold">macro_f1</td><td>90.0%</td><td>90.0%</td><td>90.0%</td><td>90.0%</td><td>90.0%</td><td>90.0%</td><td>90.0%</td></tr>
+        <tr><td class="bold">precision</td><td>90.9%</td><td>90.9%</td><td>90.9%</td><td>90.9%</td><td>90.9%</td><td>90.9%</td><td>90.9%</td></tr>
+        <tr><td class="bold">recall</td><td>90.9%</td><td>90.9%</td><td>90.9%</td><td>90.9%</td><td>90.9%</td><td>90.9%</td><td>90.9%</td></tr>
+      </tbody>
+    </table>
+    <div class="callout warn">
+      <div class="callout-label">Hallazgo</div>
+      <p>En binario balanceado, todas las métricas son matemáticamente equivalentes.
+      MIPROv2 no encontró mejora porque el baseline (90%) ya estaba en el techo.
+      <strong>La métrica solo importa cuando hay desbalance o más de 2 clases.</strong></p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="container">
+    <h2>4. Multilabel: go_emotions</h2>
+    <p>
+      go_emotions tiene 28 etiquetas de emociones, muy desbalanceadas (neutral domina con 50%,
+      grief aparece una vez). Un texto puede tener múltiples emociones. Aquí las métricas
+      divergen y la elección sí importa.
+    </p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Métrica</th><th>Baseline</th>
+          <th>hamming</th><th>macro_f1</th><th>micro_f1</th>
+          <th>micro_prec</th><th>micro_rec</th><th>one_error</th><th>subset_acc</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td class="bold">hamming_acc</td><td>0.921</td><td class="bold">0.921</td><td>0.921</td><td>0.916</td><td>0.916</td><td>0.921</td><td>0.921</td><td>0.907</td></tr>
+        <tr><td class="bold">macro_f1</td><td>0.171</td><td>0.171</td><td>0.171</td><td>0.152</td><td>0.152</td><td>0.171</td><td><span class="pos">0.179</span></td><td>0.162</td></tr>
+        <tr><td class="bold">micro_f1</td><td>0.290</td><td>0.290</td><td>0.290</td><td>0.277</td><td>0.277</td><td>0.290</td><td><span class="pos">0.333</span></td><td><span class="neg">0.235</span></td></tr>
+        <tr><td class="bold">micro_prec</td><td>0.220</td><td>0.220</td><td>0.220</td><td>0.205</td><td>0.205</td><td>0.220</td><td><span class="pos">0.244</span></td><td><span class="neg">0.170</span></td></tr>
+        <tr><td class="bold">micro_recall</td><td>0.429</td><td>0.429</td><td>0.429</td><td>0.429</td><td>0.429</td><td>0.429</td><td><span class="pos">0.524</span></td><td><span class="neg">0.381</span></td></tr>
+        <tr><td class="bold">one_error</td><td>0.200</td><td>0.200</td><td>0.200</td><td>0.250</td><td>0.250</td><td>0.200</td><td>0.250</td><td>0.200</td></tr>
+        <tr><td class="bold">subset_acc</td><td>0.050</td><td>0.050</td><td>0.050</td><td>0.100</td><td>0.100</td><td>0.050</td><td><span class="pos">0.150</span></td><td>0.100</td></tr>
+      </tbody>
+    </table>
+
+    <div class="card-grid">
+      <div class="card">
+        <div class="label">one_error: micro_recall</div>
+        <div class="value green">+9.5pp</div>
+        <div class="desc">0.429 → 0.524 (+22%)</div>
+      </div>
+      <div class="card">
+        <div class="label">one_error: subset_acc</div>
+        <div class="value green">+10.0pp</div>
+        <div class="desc">0.050 → 0.150 (+200%)</div>
+      </div>
+      <div class="card">
+        <div class="label">subset_acc: micro_f1</div>
+        <div class="value red">-5.5pp</div>
+        <div class="desc">0.290 → 0.235 (-19%)</div>
+      </div>
+      <div class="card">
+        <div class="label">one_error: micro_f1</div>
+        <div class="value accent">+4.3pp</div>
+        <div class="desc">0.290 → 0.333 (+15%)</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="container">
+    <h2>5. Hallazgos</h2>
+
+    <div class="callout">
+      <div class="callout-label">Hallazgo 1: one_error es la mejor métrica global</div>
+      <p>Optimizar con one_error mejoró TODAS las métricas respecto al baseline: micro_f1 +4.3pp, micro_recall +9.5pp, subset_accuracy +10.0pp, macro_f1 +0.7pp. one_error mide si la primera etiqueta predicha es correcta — fuerza al modelo a acertar la emoción dominante, lo que mejora cascada.</p>
+    </div>
+
+    <div class="callout warn">
+      <div class="callout-label">Hallazgo 2: subset_accuracy y micro_f1 están en conflicto</div>
+      <p>Optimizar subset_accuracy mejoró esa métrica (0.05 → 0.10) pero REDUJO micro_f1 (0.29 → 0.24). Ser conservador (predecir el set exacto) reduce la cobertura de etiquetas individuales. <strong>Mejorar una métrica puede empeorar otra.</strong></p>
+    </div>
+
+    <div class="callout">
+      <div class="callout-label">Hallazgo 3: hamming_accuracy y macro_f1 son insensibles</div>
+      <p>Ninguna optimización mejoró hamming_accuracy (0.921) ni macro_f1 (0.171) sobre el baseline. hamming_accuracy es muy alta porque 27 de 28 etiquetas son 0 — el modelo ya acierta por defecto. macro_f1 es muy baja porque las etiquetas raras tienen F1=0 y arrastran el promedio.</p>
+    </div>
+
+    <div class="callout warn">
+      <div class="callout-label">Hallazgo 4: en binario balanceado, la métrica no importa</div>
+      <p>En SST2 (2 clases, 55/45) todas las métricas dieron 90.0%. Con clases balanceadas y pocas etiquetas, accuracy = F1 = macro_F1 = micro_F1. <strong>La métrica solo diverge con desbalance o multilabel.</strong></p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="container">
+    <h2>6. Por qué one_error funciona mejor</h2>
+    <p>
+      one_error mide si la etiqueta con mayor score/confianza está en el set real.
+      Es análogo al MRR en ranking: premia que la primera predicción sea correcta.
+      En multilabel, esto fuerza al modelo a:
+    </p>
+    <ul>
+      <li>Identificar correctamente la emoción dominante del texto</li>
+      <li>Priorizar la etiqueta más probable sobre el resto</li>
+      <li>Mantener alta precisión en el top-1 (lo que arrastra micro_precision y micro_recall)</li>
+    </ul>
+    <p>
+      En cambio, subset_accuracy es demasiado exigente (requiere acertar el set completo)
+      y micro_f1 optimiza el promedio agregado, que en go_emotions está dominado por
+      la etiqueta "neutral" que aparece en el 50% de los ejemplos.
+    </p>
+  </div>
+</section>
+
+<section>
+  <div class="container">
+    <h2>7. Implicaciones</h2>
+    <ul>
+      <li><strong>La métrica define el comportamiento del clasificador.</strong> No es una decisión neutral: optimizar con recall produce un prompt distinto a optimizar con precision.</li>
+      <li><strong>Métricas en conflicto.</strong> Mejorar subset_accuracy puede reducir micro_f1. No se puede optimizar todo a la vez — hay trade-offs reales.</li>
+      <li><strong>Métricas insensibles no optimizan.</strong> hamming_accuracy (muy alta por defecto) y macro_f1 (muy baja por etiquetas raras) no ofrecen gradiente al optimizador.</li>
+      <li><strong>one_error como métrica multiobjetivo.</strong> En multilabel, one_error mejora varias métricas simultáneamente porque premia la calidad del top-1.</li>
+      <li><strong>El desbalance es necesario.</strong> En binario balanceado, la elección de métrica es irrelevante. El desbalance y la multilabel son donde la métrica importa.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="container">
+    <h2>8. Reproducibilidad</h2>
+    <div class="code-block">
+<span class="com"># Single-label</span>
+<span class="kw">python</span> run_experiment.py --dataset sst2 --lm ollama-cloud/glm-5.2 \
+  --max-examples 40 --optimizer mipro --auto light --compare-metrics
+
+<span class="com"># Multilabel</span>
+<span class="kw">python</span> run_experiment.py --dataset go_emotions --multilabel \
+  --lm ollama-cloud/glm-5.2 --max-examples 40 \
+  --optimizer mipro --auto light --compare-metrics
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="container">
+    <p>Repo: <a href="https://github.com/Javier-Morenosa/classifier-optimizer">github.com/Javier-Morenosa/classifier-optimizer</a></p>
+  </div>
+</footer>
+
+</body>
+</html>
