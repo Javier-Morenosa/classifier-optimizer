@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: If you use this software, please cite it.
+title: "classifier-optimizer: metric-aware classifier optimization with DSPy"
+authors:
+  - family-names: Sánchez Moreno
+    given-names: Javier
+url: https://github.com/Javier-Morenosa/classifier-optimizer
+repository-code: https://github.com/Javier-Morenosa/classifier-optimizer
+license: MIT
+year: 2026

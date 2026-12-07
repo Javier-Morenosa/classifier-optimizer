@@ -43,13 +43,19 @@ def _compute_metric(metric_name: str, y_true, y_pred, labels=None) -> float:
         return float(accuracy_score(y_true, y_pred))
     elif metric_name == "precision":
         avg = "macro" if labels and len(labels) > 2 else "binary"
-        return float(precision_score(y_true, y_pred, average=avg, labels=labels, zero_division=0))
+        pos_label = labels[1] if labels and len(labels) > 1 else 1
+        return float(precision_score(y_true, y_pred, average=avg, labels=labels,
+                                     pos_label=pos_label, zero_division=0))
     elif metric_name == "recall":
         avg = "macro" if labels and len(labels) > 2 else "binary"
-        return float(recall_score(y_true, y_pred, average=avg, labels=labels, zero_division=0))
+        pos_label = labels[1] if labels and len(labels) > 1 else 1
+        return float(recall_score(y_true, y_pred, average=avg, labels=labels,
+                                  pos_label=pos_label, zero_division=0))
     elif metric_name == "f1":
         avg = "macro" if labels and len(labels) > 2 else "binary"
-        return float(f1_score(y_true, y_pred, average=avg, labels=labels, zero_division=0))
+        pos_label = labels[1] if labels and len(labels) > 1 else 1
+        return float(f1_score(y_true, y_pred, average=avg, labels=labels,
+                              pos_label=pos_label, zero_division=0))
     elif metric_name == "macro_f1":
         return float(f1_score(y_true, y_pred, average="macro", labels=labels, zero_division=0))
     elif metric_name == "micro_f1":
